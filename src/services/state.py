@@ -397,6 +397,15 @@ class StateManager:
         )
         await db.commit()
 
+    async def release_cancelled_copy(self, original_id: str, run_id: str, new_id: str) -> None:
+        """Allow a future retry only after the caller confirmed its own copy is closed."""
+        db = await self._get_db()
+        await db.execute(
+            "DELETE FROM processed_vacancies WHERE original_vacancy_id = ? AND run_id = ? AND new_vacancy_id = ?",
+            (original_id, run_id, new_id),
+        )
+        await db.commit()
+
     async def get_active_run(self) -> Optional[RunSummary]:
         db = await self._get_db()
 

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from ..utils.logging import get_logger
-from .client import BrightStaffingClient
+from .client import BrightStaffingClient, VdabContentValidationError
 from .models import (
     ApiError,
     ApiResponse,
@@ -426,6 +426,8 @@ class VacancyService:
                 jobboard_id=jobboard_id,
                 error=response.data,
             )
+            if jobboard_id == 3 and BrightStaffingClient.is_vdab_content_rejection(response.data):
+                raise VdabContentValidationError(str(response.data)[:600])
             return False
 
         self._logger.info(

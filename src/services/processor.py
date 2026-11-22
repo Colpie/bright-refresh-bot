@@ -8,12 +8,13 @@ from datetime import datetime
 from typing import Optional
 from uuid import uuid4
 
-from ..api.client import BrightStaffingClient, CircuitBreakerOpen
+from ..api.client import BrightStaffingClient, CircuitBreakerOpen, VdabContentValidationError
 from ..api.models import ApiError, Vacancy, CompleteVacancy
 from ..api.vacancy import VacancyService
 from ..config import ProcessorConfig, PortalConfig
 from ..utils.logging import get_logger, JobLogger
 from .state import StateManager
+from .cancel_unpublished_copy import cancel_unpublished_copy
 from .portal import bright_origin, flush_portal_outbox
 
 
@@ -459,7 +460,21 @@ class JobProcessor:
 
             # 6 - Close original (BEFORE multipost for safe rollback)
             # 6 - Remove original vacancy from VDAB before closing
-            offline = await self._step_offline(vacancy)
+            try:
+                offline = await self._step_offline(vacancy)
+            except VdabContentValidationError as exc:
+                # The source remains untouched. Only cancel the new, never-published copy.
+                try:
+                    cancelled = await cancel_unpublished_copy(self.client, complete, new_vacancy_id)
+                except CircuitBreakerOpen:
+                    raise
+                except Exception:
+                    cancelled = False
+                if not cancelled:
+                    raise RuntimeError(f"Publication failed: VDAB rejected source; cancellation of new vacancy {new_vacancy_id} not confirmed") from exc
+                await self.state_manager.release_cancelled_copy(vacancy.id, self._run_id, new_vacancy_id)
+                steps.append("unpublished_copy_cancelled")
+                raise RuntimeError(f"VDAB content validation: {exc}; oorspronkelijke vacature behouden, niet-gepubliceerde kopie {new_vacancy_id} gesloten") from exc
             steps.append("vdab_unpost")
 
             if not offline:
@@ -884,6 +899,8 @@ class JobProcessor:
                 )
                 return False
 
+        except VdabContentValidationError:
+            raise
         except CircuitBreakerOpen:
             raise
         except Exception as exc:

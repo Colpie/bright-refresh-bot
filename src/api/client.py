@@ -45,6 +45,10 @@ class RateLimiter:
 # --------------------------------------------------------------------------- #
 
 
+class VdabContentValidationError(RuntimeError):
+    """VDAB explicitly rejected vacancy/customer data; this is not a session failure."""
+
+
 class CircuitBreakerOpen(Exception):
     """Raised when circuit breaker threshold is exceeded."""
 
