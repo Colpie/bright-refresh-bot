@@ -47,7 +47,30 @@ class TestVacancyService:
         """Test fetching vacancies by office"""
         await vacancy_service.get_all_open_vacancies(office_id="O1")
 
-        mock_client.get_vacancies_by_office.assert_called_once_with("O1", extra_data=True)
+        mock_client.get_vacancies.assert_called_once_with({
+            "office_id": "O1", "extraData": "true", "as_html": "1", "page": 1,
+        })
+        mock_client.get_vacancies_by_office.assert_not_called()
+
+    async def test_full_office_listing_includes_new_open_jobs_but_excludes_closed_and_unknown(self, vacancy_service, mock_client):
+        mock_client.get_vacancies = AsyncMock(return_value=ApiResponse(success=True, status_code=200, data={"vacancies": [
+            {"uid": "99695", "function": "New Byner job", "is_closed": "0"},
+            {"uid": "96071", "function": "Old job", "is_closed": "1"},
+            {"uid": "22", "function": "Unknown state"},
+        ]}))
+        result = await vacancy_service.get_all_open_vacancies(office_id="7")
+        assert [v.id for v in result] == ["99695"]
+
+    async def test_full_office_listing_reads_later_pages_and_deduplicates_offices(self, vacancy_service, mock_client):
+        full_page = [{"uid": str(i), "function": "Closed", "is_closed": "1"} for i in range(100)]
+        mock_client.get_vacancies = AsyncMock(side_effect=[
+            ApiResponse(success=True, status_code=200, data={"vacancies": full_page}),
+            ApiResponse(success=True, status_code=200, data={"vacancies": [{"uid": "99695", "function": "New", "is_closed": "0"}]}),
+            ApiResponse(success=True, status_code=200, data={"vacancies": [{"uid": "99695", "function": "New", "is_closed": "0"}]}),
+        ])
+        result = await vacancy_service.get_all_open_vacancies(office_id="1,7")
+        assert [v.id for v in result] == ["99695"]
+        assert mock_client.get_vacancies.call_args_list[1].args[0]["page"] == 2
 
     async def test_get_all_open_vacancies_empty(self, vacancy_service, mock_client):
         """Test with no vacancies"""

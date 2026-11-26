@@ -272,7 +272,7 @@ class BrightStaffingClient:
     # -- convenience methods ------------------------------------------------- #
 
     async def get_vacancies(self, filters: Optional[dict] = None) -> ApiResponse:
-        return await self.request("/vacancy/getVacancies", filters)
+        return await self.request("/vacancy/getVacancies/", filters)
 
     async def get_vacancies_by_office(
         self, office_id: str, extra_data: bool = False, page: Optional[int] = None,

@@ -5,7 +5,7 @@ api:
   # access_token loaded from environment variable BRIGHT_API_ACCESS_TOKEN
   # office_id loaded from environment variable BRIGHT_OFFICE_ID
   api_version: "1.0"
-  api_lang: "en"
+  api_lang: "nl"  # Match vacancies are Dutch; full listing times out for api_lang=en
   rate_limit: 1  # requests per second (750 vacancies ~ 31 min)
   max_retries: 3
   timeout: 30

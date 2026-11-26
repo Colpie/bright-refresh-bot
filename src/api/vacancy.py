@@ -61,14 +61,12 @@ class VacancyService:
                 office_total = 0
 
                 while True:
-                    if page == 1:
-                        response = await self.client.get_vacancies_by_office(
-                            oid, extra_data=True,
-                        )
-                    else:
-                        response = await self.client.get_vacancies_by_office(
-                            oid, extra_data=True, page=page,
-                        )
+                    # getVacanciesByOffice omits newly imported jobs even when
+                    # their verified detail is open and VDAB is published. The
+                    # documented full listing includes all states; filter below.
+                    response = await self.client.get_vacancies({
+                        "office_id": oid, "extraData": "true", "as_html": "1", "page": page,
+                    })
 
                     if not response.success:
                         self._logger.error(
@@ -86,6 +84,8 @@ class VacancyService:
                     office_total += len(raw_list)
 
                     for item in raw_list:
+                        if item.get("is_closed") not in ("0", 0, False) and str(item.get("status", "")).lower() != "open":
+                            continue
                         v = Vacancy.from_api(item)
                         if v.status != VacancyStatus.OPEN:
                             continue

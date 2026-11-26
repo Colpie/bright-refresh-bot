@@ -62,3 +62,10 @@ Een event dat eerder de status `awaiting_vdab` kreeg, wordt na configuratie van 
 ## Grenzen van deze wijziging
 
 Dit verandert de bestaande volgorde van publiceren/sluiten, rollback en multipost-foutafhandeling niet. Het is geen reparatie van de oude publicatiepipeline. De SQLite-state moet bewaard blijven voor retries; een overstap naar een ander statebestand neemt de outbox niet automatisch mee.
+
+
+## Selectie na productie-import (26 november 2026)
+
+De live route `getVacanciesByOffice` gaf nul resultaten, ook voor bewezen open nieuwe Byner-vacatures met actieve VDAB-publicatie. De gedocumenteerde route `getVacancies/` gaf deze wel terug. De kantoorselectie gebruikt daarom de volledige, gepagineerde lijst met `extraData=true` en filtert expliciet op open status; gesloten of onbekende statussen worden uitgesloten. Kantooroverschrijdende dubbels worden op Bright-ID verwijderd. De bestaande verwerkingsstappen blijven gelijk.
+
+De volledige lijst liep bij de Railway-configuratie vast met `api_lang=en`. Dezelfde alleen-lezen aanvragen met dezelfde token en `api_lang=nl` antwoordden voor kantoren 1, 5 en 7 met HTTP 200 en 100 records op de eerste pagina. De Match-configuratie gebruikt daarom Nederlands. Dit bewijst bereikbaarheid en selectie, geen geslaagde volledige refresh. Er is voor deze controle geen publicatie of kopie uitgevoerd.
